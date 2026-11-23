@@ -1,0 +1,27 @@
+# Local secrets and environment files
+.env
+**/.env
+!.env.example
+!**/.env.example
+
+# Python local environments and generated files
+.venv/
+**/.venv/
+__pycache__/
+*.py[cod]
+
+# Node dependencies and build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# Runtime data and logs
+logs/
+*.log
+backend/uploads/
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store

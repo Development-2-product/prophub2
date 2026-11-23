@@ -1,0 +1,8 @@
+export interface Testimonial { id: number; name: string; role: string; avatar: string; rating: number; quote: string; }
+
+export const testimonials: Testimonial[] = [
+  { id: 1, name: 'James Whitfield', role: 'Private Investor, London', avatar: 'https://images.pexels.com/photos/26150470/pexels-photo-26150470.jpeg?auto=compress&cs=tinysrgb&h=200&w=200', rating: 5, quote: 'PropHub transformed how I manage my portfolio. The acquisition team found two off-market assets that have outperformed every forecast. The portal gives me total visibility without lifting a finger.' },
+  { id: 2, name: 'Daniel Okafor', role: 'Property Developer, Dubai', avatar: 'https://images.pexels.com/photos/28442318/pexels-photo-28442318.jpeg?auto=compress&cs=tinysrgb&h=200&w=200', rating: 5, quote: 'Their advisory is genuinely data-driven. They modelled three exit scenarios before I committed, and the one we chose delivered exactly the projected IRR. I would not do a deal without them now.' },
+  { id: 3, name: 'Marcus Chen', role: 'Portfolio Landlord, Singapore', avatar: 'https://images.pexels.com/photos/5308640/pexels-photo-5308640.jpeg?auto=compress&cs=tinysrgb&h=200&w=200', rating: 5, quote: 'I handed over 14 units and never looked back. Rent collection is on time, maintenance is handled before I even hear about it, and tenant retention has never been higher. Faultless service.' },
+  { id: 4, name: 'Adrian Rossi', role: 'Family Office Director, Geneva', avatar: 'https://images.pexels.com/photos/37273005/pexels-photo-37273005.png?auto=compress&cs=tinysrgb&h=200&w=200', rating: 5, quote: 'The structuring advice alone paid for the engagement many times over. PropHub understand cross-border holding structures and compliance in a way our previous manager simply did not.' },
+];
