@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Building2, LayoutDashboard, Home, Wrench, FileText, LogOut, Bell, Search,
-  TrendingUp, CheckCircle2, Clock, AlertCircle, Download, Plus, Menu, X,
+  AlertCircle, ArrowUpRight, Bath, BedDouble, Bell, Building2, CheckCircle2, Clock, Download, FileText, Home, LayoutDashboard, LogOut, MapPin, Maximize, Menu, Plus, Search, TrendingUp, Wrench, X, XCircle,
 } from 'lucide-react';
 import { apiRequest, clearToken, getMediaUrl, type AuthUser } from '@/utils/auth';
-import PropertyListingWizard, { type ListingPayload } from '@/components/PropertyListingWizard';
+import PropertyListingWizard, { type ListingPayload, type ListingPlanCode } from '@/components/PropertyListingWizard';
+import { payForListing } from '@/utils/payments';
 
 const myProperties: { id: number; name: string; tenant: string; rent: string; status: string; due: string; image: string }[] = [];
 const maintenance: { id: number; property: string; issue: string; priority: string; status: string; date: string }[] = [];
@@ -31,17 +31,23 @@ const statusStyles: Record<string, string> = {
 
 export default function PortalDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const queryKey = searchParams.toString();
+  const initialActive = searchParams.get('action') === 'list' ? 'submit' : 'properties';
+  const paymentNotice = (location.state as { paymentNotice?: PaymentNotice } | null)?.paymentNotice;
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [active, setActive] = useState('overview');
+  const [active, setActive] = useState(initialActive);
   const [mobileNav, setMobileNav] = useState(false);
+  const [editingProperty, setEditingProperty] = useState<OwnerProperty | null>(null);
 
   useEffect(() => {
     apiRequest<AuthUser>('/api/auth/me').then((account) => {
       if (account.role !== 'owner' && account.role !== 'user') { clearToken(); navigate('/'); return; }
       setUser(account);
-      setActive('properties');
+      setActive(initialActive);
     }).catch(() => { clearToken(); navigate('/portal'); });
-  }, [navigate]);
+  }, [navigate, initialActive, queryKey]);
 
   const signOut = () => { clearToken(); navigate('/portal'); };
 
@@ -63,7 +69,7 @@ export default function PortalDashboard() {
             return (
               <button
                 key={item.key}
-                onClick={() => { setActive(item.key); setMobileNav(false); }}
+                onClick={() => { setEditingProperty(null); setActive(item.key); setMobileNav(false); }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-heading font-medium transition-colors ${
                   active === item.key ? 'bg-gold-500 text-navy-900' : 'text-navy-100 hover:bg-navy-700'
                 }`}
@@ -120,27 +126,55 @@ export default function PortalDashboard() {
         </header>
 
         <main className="p-5 lg:p-8">
-          {active === 'properties' && <PropertiesSection />}
-          {active === 'submit' && <OwnerListingSection />}
+          {active === 'properties' && <PropertiesSection onEdit={(property) => { setEditingProperty(property); setActive('submit'); }} />}
+          {active === 'submit' && <OwnerListingSection property={editingProperty} onDone={() => { setEditingProperty(null); setActive('properties'); }} />}
         </main>
       </div>
+      {paymentNotice && <PaymentResultModal notice={paymentNotice} onClose={() => navigate('/portal/dashboard?view=properties', { replace: true, state: null })} />}
     </div>
   );
 }
 
-function OwnerListingSection() {
+type PaymentNotice = { type: 'success' | 'failure'; title: string; message: string };
+
+function PaymentResultModal({ notice, onClose }: { notice: PaymentNotice; onClose: () => void }) {
+  const success = notice.type === 'success';
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 px-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="payment-result-title">
+    <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl">
+      <div className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${success ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>{success ? <CheckCircle2 size={34} /> : <XCircle size={34} />}</div>
+      <h2 id="payment-result-title" className="mt-5 text-2xl font-bold text-navy-800">{notice.title}</h2>
+      <p className="mt-3 leading-6 text-navy-500">{notice.message}</p>
+      <button type="button" onClick={onClose} className={`mt-7 w-full rounded-xl px-5 py-3 font-semibold ${success ? 'bg-gold-500 text-navy-900 hover:bg-gold-400' : 'bg-navy-800 text-white hover:bg-navy-900'}`}>View My Properties</button>
+    </div>
+  </div>;
+}
+
+function OwnerListingSection({ property, onDone }: { property: OwnerProperty | null; onDone: () => void }) {
+  const navigate = useNavigate();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const submit = async (payload: ListingPayload, images: File[], video: File | null, mapLocation: string) => {
+  const submit = async (payload: ListingPayload, images: File[], video: File | null, mapLocation: string, planCode: ListingPlanCode | null) => {
     setMessage(''); setError('');
+    let paymentCompleted = false;
     try {
-      const saved = await apiRequest<OwnerProperty>('/api/my/properties', { method: 'POST', body: JSON.stringify(payload) });
+      if (planCode) {
+        await payForListing(planCode);
+        paymentCompleted = true;
+      }
+      const saved = property ? await apiRequest<OwnerProperty>(`/api/my/properties/${property.id}`, { method: 'PUT', body: JSON.stringify(payload) }) : await apiRequest<OwnerProperty>('/api/my/properties', { method: 'POST', body: JSON.stringify(payload) });
       const formData = new FormData(); images.forEach((file) => formData.append('images', file)); if (video) formData.append('video', video); formData.append('map_location', mapLocation);
-      await apiRequest<OwnerProperty>(`/api/my/properties/${saved.id}/media`, { method: 'POST', body: formData });
-      setMessage('Property submitted for administrator review.');
-    } catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'Unable to submit property'); }
+      if (images.length || video || mapLocation !== (property?.map_location || '')) await apiRequest<OwnerProperty>(`/api/my/properties/${saved.id}/media`, { method: 'POST', body: formData });
+      if (property) { onDone(); return; }
+      navigate('/portal/dashboard?view=properties', { replace: true, state: { paymentNotice: { type: 'success', title: planCode ? 'Payment successful' : 'Property submitted', message: planCode ? 'Your payment was successful and your property was submitted for administrator review.' : 'Your listing was submitted for administrator review using your available listing credit.' } satisfies PaymentNotice } });
+    } catch (requestError) {
+      const detail = requestError instanceof Error ? requestError.message : 'Unable to submit property';
+      if (planCode && !paymentCompleted) navigate('/portal/dashboard?view=properties', { replace: true, state: { paymentNotice: { type: 'failure', title: 'Payment not completed', message: detail } satisfies PaymentNotice } });
+      else if (planCode && paymentCompleted) navigate('/portal/dashboard?view=properties', { replace: true, state: { paymentNotice: { type: 'failure', title: 'Listing could not be submitted', message: `Payment was successful, but the property could not be submitted. Your listing credit remains available. ${detail}` } satisfies PaymentNotice } });
+      else setError(detail);
+    }
   };
-  return <div>{message && <p className="mb-5 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{message}</p>}{error && <p className="mb-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}<PropertyListingWizard onSubmit={submit} onCancel={() => undefined} /></div>;
+  const initialForm: Partial<ListingPayload> | undefined = property ? { title: property.title, description: property.description, listing_type: property.listing_type as ListingPayload['listing_type'], property_type: property.property_type, price: property.price, currency: property.currency, location: property.location, city: property.city, state: property.state || '', country: 'India', bedrooms: property.bedrooms, bathrooms: property.bathrooms, area: property.area, area_unit: property.area_unit, images: property.images || [] } : undefined;
+  return <div>{message && <p className="mb-5 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{message}</p>}{error && <p className="mb-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}<PropertyListingWizard key={property?.id || 'new'} initialForm={initialForm} initialMapLocation={property?.map_location || ''} paymentRequired={!property} title={property ? 'Edit and resubmit property' : 'List a property'} onSubmit={submit} onCancel={onDone} /></div>;
 }
 
 // Legacy portal sections remain available for future owner features.
@@ -210,7 +244,7 @@ function OverviewSection() {
   );
 }
 
-function PropertiesSection() {
+function PropertiesSection({ onEdit }: { onEdit: (property: OwnerProperty) => void }) {
   const [properties, setProperties] = useState<OwnerProperty[]>([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -221,40 +255,30 @@ function PropertiesSection() {
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="font-heading text-2xl font-bold text-navy-800">My Listing Details</h1>
-          <p className="text-navy-500">Only your approved property listings are shown here.</p>
+          <p className="text-navy-500">Approved, pending, and rejected listings are shown here.</p>
         </div>
       </div>
       {loading && <div className="rounded-2xl bg-white p-8 text-center text-navy-500">Loading your listing…</div>}
-      {!loading && properties.length === 0 && <div className="rounded-2xl border border-dashed border-navy-200 bg-white p-12 text-center text-navy-500">No approved listings are available yet.</div>}
-      <div className="grid gap-6">
-        {properties.map((p, i) => (
-          <motion.div
-            key={p.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.08 }}
-            className="bg-white rounded-2xl overflow-hidden border border-navy-100 shadow-premium hover:shadow-premium-lg transition-shadow"
-          >
-            <img src={getMediaUrl(p.images?.[0] || 'https://images.pexels.com/photos/323780/pexels-photo-323780.jpeg?auto=compress&cs=tinysrgb&w=940')} alt={p.title} className="w-full h-52 object-cover" />
-            <div className="p-5">
-              <div className="flex items-start justify-between gap-4"><div><h3 className="font-heading text-xl font-bold text-navy-800 mb-1">{p.title}</h3><p className="text-sm text-navy-500">{p.location}, {p.city}{p.state ? `, ${p.state}` : ''}</p></div><span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold capitalize text-green-700">{p.status}</span></div>
-              <p className="mt-4 text-sm leading-6 text-navy-600">{p.description}</p>
-              <div className="flex items-center justify-between mt-4 pt-4 border-t border-navy-100">
-                <span className="font-heading font-bold text-navy-800">{p.currency} {Number(p.price).toLocaleString('en-IN')} {p.listing_type === 'rent' ? '/ month' : ''}</span>
-                <span className="text-sm text-navy-500">{p.bedrooms} beds · {p.bathrooms} baths · {p.area} {p.area_unit}</span>
-              </div>
-            </div>
-          </motion.div>
-        ))}
-      </div>
+      {!loading && properties.length === 0 && <div className="rounded-2xl border border-dashed border-navy-200 bg-white p-12 text-center text-navy-500">No listings are available yet.</div>}
+      <div className="grid gap-7 sm:grid-cols-2 xl:grid-cols-3">{properties.map((property, index) => <OwnerPropertyCard key={property.id} property={property} index={index} onEdit={onEdit} />)}</div>
     </div>
   );
 }
 
 interface OwnerProperty {
-  id: number; title: string; description: string; listing_type: string; price: number; currency: string;
+  id: number; title: string; description: string; listing_type: string; property_type: string; price: number; currency: string;
   location: string; city: string; state?: string; bedrooms: number; bathrooms: number; area: number; area_unit: string;
-  images: string[]; status: string;
+  images: string[]; status: string; review_notes?: string | null; video_path?: string | null; map_location?: string | null;
+}
+
+function OwnerPropertyCard({ property, index, onEdit }: { property: OwnerProperty; index: number; onEdit: (property: OwnerProperty) => void }) {
+  const image = getMediaUrl(property.images?.[0] || 'https://images.pexels.com/photos/323780/pexels-photo-323780.jpeg?auto=compress&cs=tinysrgb&w=940');
+  const verified = property.status === 'verified';
+  const content = <>
+    <div className="relative h-60 overflow-hidden"><img src={image} alt={property.title} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" /><div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-900/70 via-transparent to-transparent" /><div className="absolute left-4 top-4 flex flex-wrap gap-2"><span className="rounded-full bg-white/90 px-3 py-1 text-[11px] font-semibold capitalize text-navy-800">{property.listing_type}</span><span className={`rounded-full px-3 py-1 text-[11px] font-semibold capitalize ${verified ? 'bg-green-100 text-green-700' : 'bg-gold-100 text-gold-800'}`}>{property.status}</span></div><div className="pointer-events-none absolute bottom-4 left-4 text-white"><p className="text-xs uppercase tracking-wider text-gold-300">{property.property_type}</p><p className="font-heading text-2xl font-bold">{property.currency} {Number(property.price).toLocaleString('en-IN')}{property.listing_type === 'rent' ? ' / month' : ''}</p></div></div>
+    <div className="p-6"><div className="mb-2 flex items-center gap-1.5 text-sm text-navy-500"><MapPin size={15} className="text-gold-600" />{property.location}, {property.city}</div><h3 className="mb-3 font-heading text-lg font-bold text-navy-800">{property.title}</h3><p className="line-clamp-2 text-sm leading-6 text-navy-600">{property.description}</p>{property.status === 'rejected' && property.review_notes && <div className="mt-4 rounded-lg bg-red-50 p-3 text-xs leading-5 text-red-700"><strong>Admin feedback:</strong> {property.review_notes}</div>}<div className="mt-5 flex items-center justify-between border-t border-navy-100 pt-4"><div className="flex items-center gap-4 text-sm text-navy-600"><span className="flex items-center gap-1.5"><BedDouble size={17} className="text-navy-400" />{property.bedrooms}</span><span className="flex items-center gap-1.5"><Bath size={17} className="text-navy-400" />{property.bathrooms}</span><span className="flex items-center gap-1.5"><Maximize size={17} className="text-navy-400" />{property.area} {property.area_unit}</span></div><div className="flex items-center gap-2">{verified && <Link to={`/properties/${property.id}`} aria-label={`View ${property.title}`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy-50 text-navy-700"><ArrowUpRight size={18} /></Link>}<button type="button" onClick={(event) => { event.preventDefault(); onEdit(property); }} className="rounded-lg bg-gold-100 px-3 py-2 text-xs font-semibold text-gold-800">{property.status === 'rejected' ? 'Edit & resubmit' : 'Edit'}</button></div></div></div>
+  </>;
+  return <motion.article initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: (index % 3) * 0.1 }} className="group overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-premium transition-shadow hover:-translate-y-1 hover:shadow-premium-lg">{content}</motion.article>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars

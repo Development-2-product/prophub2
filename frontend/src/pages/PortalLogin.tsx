@@ -12,11 +12,26 @@ export default function PortalLogin() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const navigate = useNavigate();
 
+  const postLoginPath = () => {
+    const queryPath = new URLSearchParams(window.location.search).get('redirect');
+    const savedPath = sessionStorage.getItem('prophub_post_login_redirect');
+    const path = queryPath || savedPath;
+    sessionStorage.removeItem('prophub_post_login_redirect');
+    return path && path.startsWith('/') && !path.startsWith('//') ? path : null;
+  };
+
   const continueForRole = useCallback((role: string) => {
-    if (role === 'admin') navigate('/portal/admin');
-    else if (role === 'employee') navigate('/portal/employee');
-    else if (role === 'owner') navigate('/portal/dashboard');
-    else navigate('/portal/dashboard');
+    const redirectPath = postLoginPath();
+    if (role === 'admin') {
+      navigate('/portal/admin');
+      return;
+    }
+    if (redirectPath) {
+      if (role === 'employee') navigate('/portal/employee?action=list');
+      else navigate(redirectPath);
+      return;
+    }
+    navigate('/');
   }, [navigate]);
 
   useEffect(() => {
@@ -47,6 +62,8 @@ export default function PortalLogin() {
     try {
       const status = await getGoogleStatus();
       if (!status.configured) throw new Error('Google login is not configured yet. Add the Google credentials to backend/.env and restart Uvicorn.');
+      const redirectPath = new URLSearchParams(window.location.search).get('redirect');
+      if (redirectPath && redirectPath.startsWith('/') && !redirectPath.startsWith('//')) sessionStorage.setItem('prophub_post_login_redirect', redirectPath);
       window.location.href = getGoogleLoginUrl();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to start Google login');

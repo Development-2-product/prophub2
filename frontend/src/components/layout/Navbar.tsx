@@ -40,7 +40,8 @@ export default function Navbar() {
   }, [location.pathname]);
 
   const portalPath = user?.role === 'admin' ? '/portal/admin' : user?.role === 'employee' ? '/portal/employee' : '/portal/dashboard';
-  const canAccessPortal = user?.role === 'admin' || user?.role === 'owner' || user?.role === 'employee' || user?.role === 'user';
+  const canAccessPortal = user?.role === 'admin' || user?.role === 'owner' || user?.role === 'employee';
+  const canListProperty = user?.role === 'user' || user?.role === 'owner' || user?.role === 'employee';
   const signOut = () => { clearToken(); setUser(null); setProfileOpen(false); };
 
   return (
@@ -92,6 +93,7 @@ export default function Navbar() {
             {profileOpen && <div className="absolute right-0 mt-3 w-64 rounded-2xl bg-white p-4 shadow-premium-lg border border-navy-100">
               <p className="truncate text-sm font-semibold text-navy-800">{user.email}</p><p className="mt-1 text-xs capitalize text-navy-500">{user.role} account</p>
               <Link to="/profile" className="mt-4 block rounded-lg border border-navy-200 px-3 py-2 text-center text-sm font-semibold text-navy-700">View profile</Link>
+              {canListProperty && <Link to={user.role === 'employee' ? '/portal/employee?action=list' : '/portal/dashboard?action=list'} className="mt-2 block rounded-lg bg-gold-500 px-3 py-2 text-center text-sm font-semibold text-navy-900">List your property</Link>}
               {canAccessPortal && <Link to={portalPath} className="mt-2 block rounded-lg bg-gold-500 px-3 py-2 text-center text-sm font-semibold text-navy-900">Open portal</Link>}
               <button type="button" onClick={signOut} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-600 hover:bg-navy-50"><LogOut size={15} /> Sign out</button>
             </div>}

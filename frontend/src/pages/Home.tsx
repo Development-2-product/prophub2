@@ -13,17 +13,35 @@ import Reveal from '@/components/ui/Reveal';
 import Button from '@/components/ui/Button';
 import { services, quickServices } from '@/data/services';
 import type { Property } from '@/data/properties';
-import { apiRequest, getMediaUrl } from '@/utils/auth';
+import { apiRequest, getMediaUrl, getToken, type AuthUser } from '@/utils/auth';
 import WhatsAppConsultation from '@/components/sections/WhatsAppConsultation';
 
 export default function Home() {
-  const [featured, setFeatured] = useState<Property[]>([]);
+  const [handpicked, setHandpicked] = useState<Property[]>([]);
+  const [newArrivals, setNewArrivals] = useState<Property[]>([]);
+  const [account, setAccount] = useState<AuthUser | null>(null);
 
   useEffect(() => {
-    apiRequest<ApiProperty[]>('/api/properties?offset=0&limit=6')
-      .then((items) => setFeatured(items.map(toProperty)))
-      .catch(() => setFeatured([]));
+    apiRequest<ApiProperty[]>('/api/properties?offset=0&limit=8')
+      .then((items) => {
+        const properties = items.map(toProperty);
+        setNewArrivals(properties.slice(0, 4));
+        setHandpicked(properties.slice(4, 8));
+      })
+      .catch(() => { setHandpicked([]); setNewArrivals([]); });
   }, []);
+
+  useEffect(() => {
+    if (getToken()) apiRequest<AuthUser>('/api/auth/me').then(setAccount).catch(() => setAccount(null));
+  }, []);
+
+  const listingPath = account?.role === 'admin'
+    ? '/portal/admin?action=list'
+    : account?.role === 'employee'
+      ? '/portal/employee?action=list'
+    : account
+      ? '/portal/dashboard?action=list'
+      : '/portal?redirect=%2Fportal%2Fdashboard%3Faction%3Dlist';
 
   return (
     <>
@@ -123,25 +141,22 @@ export default function Home() {
       <WhyChooseUs />
       <StepsSection />
 
-      {/* Featured properties */}
-      <section className="py-24 px-5 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-            <SectionHeading
-              align="left"
-              eyebrow="Featured Listings"
-              title={<>Handpicked properties from our portfolio</>}
-              subtitle="A selection of premium residential and commercial assets currently available through PropHub."
-            />
-            <Button to="/properties" variant="ghost" icon={<ArrowRight size={18} />}>
-              Browse All
-            </Button>
-          </div>
-          {featured.length > 0 ? <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {featured.map((property, i) => <PropertyCard key={property.id} property={property} index={i} />)}
-          </div> : <div className="rounded-2xl border border-dashed border-navy-200 bg-navy-50 px-6 py-16 text-center text-navy-500">New handpicked properties will appear here after they are published.</div>}
-        </div>
-      </section>
+      <PropertyShowcaseSection
+        eyebrow="Featured Listings"
+        title="Handpicked properties"
+        subtitle="A curated selection of premium residential and commercial assets currently available through PropHub."
+        properties={handpicked}
+        emptyMessage="New handpicked properties will appear here after they are published."
+      />
+
+      <PropertyShowcaseSection
+        eyebrow="Just Listed"
+        title="New arrivals"
+        subtitle="Explore the latest verified properties added to the PropHub marketplace."
+        properties={newArrivals}
+        emptyMessage="New arrivals will appear here after they are published."
+        muted
+      />
 
       {/* Testimonials */}
       <section className="py-24 bg-navy-50 px-5 lg:px-8">
@@ -158,9 +173,35 @@ export default function Home() {
       </section>
 
       <CTASection />
+      <section className="relative overflow-hidden bg-navy-900 px-5 py-24 lg:px-8">
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('https://images.pexels.com/photos/323780/pexels-photo-323780.jpeg?auto=compress&cs=tinysrgb&w=1920')" }} />
+        <div className="absolute inset-0 bg-navy-950/75" />
+        <div className="relative mx-auto max-w-7xl">
+          <div className="max-w-2xl text-white">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-300">List with PropHub</p>
+            <h2 className="mt-4 font-heading text-3xl font-bold leading-tight sm:text-4xl">Turn your property into your next opportunity</h2>
+            <p className="mt-5 text-base leading-7 text-navy-100">Share your property with our team in four simple steps. Add complete details, amenities, photos, video, and location information for a professional listing.</p>
+            <a href={listingPath} className="mt-8 inline-flex items-center rounded-xl bg-gold-500 px-6 py-3.5 font-heading font-semibold text-navy-900 shadow-gold transition hover:bg-gold-400">List your property</a>
+          </div>
+        </div>
+      </section>
       <WhatsAppConsultation />
     </>
   );
+}
+
+function PropertyShowcaseSection({ eyebrow, title, subtitle, properties, emptyMessage, muted = false }: { eyebrow: string; title: string; subtitle: string; properties: Property[]; emptyMessage: string; muted?: boolean }) {
+  return <section className={`px-5 py-24 lg:px-8 ${muted ? 'bg-navy-50' : ''}`}>
+    <div className="mx-auto max-w-7xl">
+      <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
+        <SectionHeading align="left" eyebrow={eyebrow} title={<>{title}</>} subtitle={subtitle} />
+        <Button to="/properties" variant="ghost" icon={<ArrowRight size={18} />}>See all</Button>
+      </div>
+      {properties.length > 0 ? <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
+        {properties.slice(0, 4).map((property, index) => <PropertyCard key={property.id} property={property} index={index} />)}
+      </div> : <div className="rounded-2xl border border-dashed border-navy-200 bg-white px-6 py-16 text-center text-navy-500">{emptyMessage}</div>}
+    </div>
+  </section>;
 }
 
 interface ApiProperty {

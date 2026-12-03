@@ -7,6 +7,9 @@ Run from backend after PostgreSQL and Uvicorn are running:
 import os
 import sys
 import time
+import hashlib
+import hmac
+import uuid
 from pathlib import Path
 
 BASE_URL = os.getenv('API_URL', 'http://127.0.0.1:8000')
@@ -14,10 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import httpx
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.db import SessionLocal
-from app.models import User
+from app.config import settings
+from app.models import ListingPlan, ListingPurchase, User
 IMAGE = ROOT / 'uploads' / 'properties' / '4' / '5ca0663eb778427f8123752bc1fc37af.jpg'
 VIDEO = ROOT / 'uploads' / 'properties' / '4' / '2db26f639d2c4e89b68d4b54ad8134ba.mp4'
 
@@ -65,6 +69,8 @@ def main() -> None:
 
     registration = check('register test user', 'POST', '/api/auth/register', 201, json={'email': test_email, 'password': 'SmokeTest123!'})
     user_token = None
+    user_headers = None
+    user_property_id = None
     if registration.status_code == 201:
         user_login = check('test user login', 'POST', '/api/auth/login', 200, json={'email': test_email, 'password': 'SmokeTest123!'})
         user_token = user_login.json().get('access_token')
@@ -72,6 +78,14 @@ def main() -> None:
             user_headers = {'Authorization': f'Bearer {user_token}'}
             check('test user current user', 'GET', '/api/auth/me', 200, headers=user_headers)
             check('test user profile update', 'PUT', '/api/auth/profile', 200, headers=user_headers, json={'password': 'SmokeTest456!'})
+            check('listing plans', 'GET', '/api/listing-plans', 200, headers=user_headers)
+            check('listing credits before payment', 'GET', '/api/my/listing-credits', 200, headers=user_headers)
+            check('listing blocked without payment', 'POST', '/api/my/properties', 402, headers=user_headers, json={
+                'title': 'Unpaid Smoke Listing', 'description': 'This listing must be blocked until a plan is paid.',
+                'listing_type': 'sale', 'property_type': 'Apartment', 'price': 1000000, 'currency': 'INR',
+                'location': 'Smoke Locality', 'city': 'Bengaluru', 'state': 'Karnataka', 'country': 'India',
+                'area': 1000, 'furnished': 'No', 'amenities': [], 'images': [],
+            })
 
     admin_login = check('admin login', 'POST', '/api/auth/login', 200, json={'email': 'admin@gmail.com', 'password': 'Admin@12345'})
     admin_token = admin_login.json().get('access_token') if admin_login.status_code == 200 else None
@@ -81,11 +95,68 @@ def main() -> None:
         admin_headers = {'Authorization': f'Bearer {admin_token}'}
         check('admin current user', 'GET', '/api/auth/me', 200, headers=admin_headers)
         check('admin audit logs', 'GET', '/api/admin/audit-logs?limit=20', 200, headers=admin_headers)
+        check('admin payment summary', 'GET', '/api/admin/listing-payments/summary', 200, headers=admin_headers)
+        check('admin payment records', 'GET', '/api/admin/listing-payments?limit=20', 200, headers=admin_headers)
         check('admin properties', 'GET', '/api/admin/properties', 200, headers=admin_headers)
         check('admin employees', 'GET', '/api/admin/employees', 200, headers=admin_headers)
+        check('admin users', 'GET', '/api/admin/users?role=user', 200, headers=admin_headers)
+        check('admin owners', 'GET', '/api/admin/users?role=owner', 200, headers=admin_headers)
+        if registration.status_code == 201:
+            approved_user = check('admin approve user account separately', 'POST', f"/api/admin/user-approvals/{registration.json()['id']}/approve", 200, headers=admin_headers)
+            if approved_user.status_code == 200 and approved_user.json().get('account_status') != 'approved':
+                failures.append('user account approval did not set account_status=approved')
         check('pending reviews', 'GET', '/api/admin/property-reviews/pending', 200, headers=admin_headers)
         check('admin wishlist ids', 'GET', '/api/wishlist/ids', 200, headers=admin_headers)
         check('admin wishlist list', 'GET', '/api/wishlist', 200, headers=admin_headers)
+
+        if user_headers:
+            with SessionLocal() as db:
+                plan = db.scalar(select(ListingPlan).where(ListingPlan.code == 'single'))
+                if plan is None:
+                    failures.append('single listing plan was not seeded')
+                else:
+                    order_id = f'order_smoke_{uuid.uuid4().hex}'
+                    purchase = ListingPurchase(user_id=registration.json()['id'], plan_id=plan.id, razorpay_order_id=order_id, amount_paise=plan.amount_paise, total_slots=plan.property_limit, remaining_slots=plan.property_limit, status='created')
+                    db.add(purchase)
+                    db.commit()
+                    if settings.razorpay_key_secret:
+                        payment_id = f'pay_smoke_{uuid.uuid4().hex}'
+                        signature = hmac.new(settings.razorpay_key_secret.encode(), f'{order_id}|{payment_id}'.encode(), hashlib.sha256).hexdigest()
+                        check('verify listing payment', 'POST', '/api/payments/verify', 200, headers=user_headers, json={'razorpay_order_id': order_id, 'razorpay_payment_id': payment_id, 'razorpay_signature': signature})
+                    else:
+                        purchase.status = 'paid'
+                        purchase.paid_at = __import__('datetime').datetime.utcnow()
+                        db.commit()
+            check('listing credits after payment', 'GET', '/api/my/listing-credits', 200, headers=user_headers)
+            user_payload = {
+                'title': 'Customer Smoke Listing', 'description': 'Temporary customer listing for end-to-end API testing.',
+                'listing_type': 'rent', 'property_type': 'Apartment', 'price': 25000,
+                'is_negotiable': False, 'negotiable_price': None, 'rent_advance_months': 2, 'currency': 'INR',
+                'location': 'Smoke Locality', 'city': 'Bengaluru', 'state': 'Karnataka', 'country': 'India',
+                'bedrooms': 2, 'bathrooms': 2, 'area': 1000, 'area_unit': 'sqft',
+                'furnished': 'No', 'parking': 1, 'year_built': 2024,
+                'amenities': ['Gymnasium'], 'images': [],
+            }
+            customer_property = check('customer create pending property', 'POST', '/api/my/properties', 201, headers=user_headers, json=user_payload)
+            if customer_property.status_code == 201:
+                user_property_id = customer_property.json()['id']
+                created_ids.append(user_property_id)
+                if customer_property.json().get('status') != 'pending':
+                    failures.append('customer property was not created with pending status')
+                with IMAGE.open('rb') as image, VIDEO.open('rb') as video:
+                    customer_media = check('customer property media upload', 'POST', f'/api/my/properties/{user_property_id}/media', 200, headers=user_headers, files=[('images', ('customer.jpg', image, 'image/jpeg')), ('video', ('customer.mp4', video, 'video/mp4'))], data={'map_location': 'https://maps.google.com/?q=Bengaluru'})
+                if customer_media.status_code == 200:
+                    for path in customer_media.json().get('images', []) + ([customer_media.json()['video_path']] if customer_media.json().get('video_path') else []):
+                        check(f'customer uploaded media {path}', 'HEAD', path, 200)
+                check('customer pending property visible to admin', 'GET', '/api/admin/property-reviews/pending', 200, headers=admin_headers)
+                approved = check('admin approve customer property', 'POST', f'/api/admin/property-reviews/{user_property_id}/approve', 200, headers=admin_headers, json={'notes': 'Smoke test customer approval'})
+                if approved.status_code == 200 and approved.json().get('status') != 'verified':
+                    failures.append('approved customer property was not marked verified')
+                current_after_approval = check('customer becomes owner after approval', 'GET', '/api/auth/me', 200, headers=user_headers)
+                if current_after_approval.status_code == 200 and current_after_approval.json().get('role') != 'owner':
+                    failures.append('customer role did not change to owner after approval')
+                check('customer property is public after approval', 'GET', f'/api/properties/{user_property_id}', 200)
+                check('delete customer smoke property', 'DELETE', f'/api/admin/properties/{user_property_id}', 204, headers=admin_headers)
 
         payload = {
             'title': 'API Smoke Test Property', 'description': 'Temporary property for end-to-end API testing.',
@@ -127,6 +198,7 @@ def main() -> None:
     invalid_employee = check('employee validation', 'POST', '/api/admin/employees', 422, headers={'Authorization': f'Bearer {admin_token}'} if admin_token else {}, json={})
 
     with SessionLocal() as db:
+        db.execute(delete(ListingPurchase).where(ListingPurchase.user_id.in_(select(User.id).where(User.email == test_email))))
         db.execute(delete(User).where(User.email == test_email))
         db.commit()
 

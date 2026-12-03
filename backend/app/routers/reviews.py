@@ -22,8 +22,9 @@ def _review(property_id: int, decision: str, payload: PropertyReviewRequest, adm
     if property_record.status != 'pending':
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Only pending properties can be reviewed')
     property_record.status = 'verified' if decision == 'approved' else 'rejected'
+    property_record.review_notes = None if decision == 'approved' else payload.notes
     owner = db.get(User, property_record.owner_id)
-    if decision == 'approved' and owner is not None and owner.role == 'user':
+    if decision == 'approved' and owner is not None and owner.role == 'user' and owner.account_status == 'approved':
         owner.role = 'owner'
     db.add(PropertyReview(property_id=property_id, reviewer_id=admin.id, decision=decision, notes=payload.notes))
     db.commit()
@@ -38,4 +39,6 @@ def approve_property(property_id: int, payload: PropertyReviewRequest, admin: Us
 
 @router.post('/{property_id}/reject', response_model=PropertyResponse)
 def reject_property(property_id: int, payload: PropertyReviewRequest, admin: User = Depends(require_roles('admin')), db: Session = Depends(get_db)) -> Property:
+    if not payload.notes or len(payload.notes.strip()) < 5:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail='A rejection reason of at least 5 characters is required')
     return _review(property_id, 'rejected', payload, admin, db)

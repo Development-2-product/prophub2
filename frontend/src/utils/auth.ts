@@ -5,6 +5,7 @@ export interface AuthUser {
   id: number;
   email: string;
   role: 'admin' | 'employee' | 'owner' | 'user';
+  account_status: 'pending' | 'approved' | 'rejected';
   is_active: boolean;
 }
 

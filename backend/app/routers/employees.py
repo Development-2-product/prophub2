@@ -15,7 +15,7 @@ router = APIRouter(prefix='/api/admin/employees', tags=['employees'])
 
 
 def _employee_response(user: User, profile: EmployeeProfile) -> dict:
-    return {**{field: getattr(user, field) for field in ('id', 'email', 'is_active')}, 'role': user.role or 'employee', **{field: getattr(profile, field) for field in ('full_name', 'employee_id', 'phone', 'department', 'designation', 'state', 'city', 'work_location')}}
+    return {**{field: getattr(user, field) for field in ('id', 'email', 'account_status', 'is_active')}, 'role': user.role or 'employee', **{field: getattr(profile, field) for field in ('full_name', 'employee_id', 'phone', 'department', 'designation', 'state', 'city', 'work_location')}}
 
 
 @router.post('', response_model=EmployeeResponse, status_code=status.HTTP_201_CREATED)
@@ -26,7 +26,7 @@ def create_employee(payload: EmployeeCreateRequest, admin: User = Depends(requir
     if db.scalar(select(EmployeeProfile).where(EmployeeProfile.employee_id == payload.employee_id)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Employee ID is already registered')
     temporary_password = secrets.token_urlsafe(12)
-    employee = User(email=email, password_hash=hash_password(temporary_password), role='employee', is_active=True)
+    employee = User(email=email, password_hash=hash_password(temporary_password), role='employee', account_status='approved', is_active=True)
     db.add(employee)
     db.flush()
     profile_data = payload.model_dump(exclude={'email'})

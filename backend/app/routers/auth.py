@@ -26,7 +26,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> User:
     if db.scalar(select(User).where(User.email == email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Email is already registered')
 
-    user = User(email=email, password_hash=hash_password(payload.password), role='user', is_active=True)
+    user = User(email=email, password_hash=hash_password(payload.password), role='user', account_status='pending', is_active=True)
     db.add(user)
     try:
         db.commit()
@@ -90,11 +90,12 @@ async def google_callback(code: str, state: str, db: Session = Depends(get_db)) 
     account = db.scalar(select(OAuthAccount).where(OAuthAccount.provider == 'google', OAuthAccount.provider_user_id == provider_user_id))
     user = db.get(User, account.user_id) if account else db.scalar(select(User).where(User.email == email))
     if user is None:
-        user = User(email=email, password_hash=hash_password(secrets.token_urlsafe(32)), role='user', is_active=True)
+        user = User(email=email, password_hash=hash_password(secrets.token_urlsafe(32)), role='user', account_status='pending', is_active=True)
         db.add(user)
         db.flush()
     if email == settings.admin_email:
         user.role = 'admin'
+        user.account_status = 'approved'
     if account is None:
         db.add(OAuthAccount(user_id=user.id, provider='google', provider_user_id=provider_user_id, provider_email=email))
     db.commit()

@@ -31,6 +31,9 @@ class Settings:
     smtp_sender_email: str = os.getenv('SMTP_SENDER_EMAIL', '')
     smtp_use_tls: bool = os.getenv('SMTP_USE_TLS', 'true').lower() == 'true'
     smtp_require_auth: bool = os.getenv('SMTP_REQUIRE_AUTH', 'true').lower() == 'true'
+    razorpay_key_id: str = os.getenv('RAZORPAY_KEY_ID', '')
+    razorpay_key_secret: str = os.getenv('RAZORPAY_KEY_SECRET', '')
+    razorpay_api_url: str = os.getenv('RAZORPAY_API_URL', 'https://api.razorpay.com/v1')
     upload_dir: Path = Path(__file__).resolve().parents[1] / 'uploads'
 
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, Home, LayoutDashboard, LogOut, Menu, Pencil, Plus, Save, UserRound, X } from 'lucide-react';
 import { apiRequest, clearToken, type AuthUser } from '@/utils/auth';
-import PropertyListingWizard, { type ListingPayload } from '@/components/PropertyListingWizard';
+import PropertyListingWizard, { type ListingPayload, type ListingPlanCode } from '@/components/PropertyListingWizard';
+import { payForListing } from '@/utils/payments';
 
 type Property = { id: number; title: string; description: string; listing_type: 'sale' | 'rent' | 'lease'; property_type: string; price: number; currency: string; location: string; city: string; state?: string; country: string; bedrooms: number; bathrooms: number; area: number; area_unit: string; status: string; images: string[] };
 type Category = { name: string };
@@ -14,12 +15,13 @@ const input = 'w-full rounded-lg border border-navy-200 bg-white px-4 py-3 text-
 
 export default function EmployeeDashboard() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [properties, setProperties] = useState<Property[]>([]);
   const [states, setStates] = useState<State[]>([]);
   const [cities, setCities] = useState<City[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [active, setActive] = useState<'dashboard' | 'properties' | 'form' | 'profile'>('dashboard');
+  const [active, setActive] = useState<'dashboard' | 'properties' | 'form' | 'profile'>(searchParams.get('action') === 'list' ? 'form' : 'dashboard');
   const [form, setForm] = useState<Form>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [email, setEmail] = useState('');
@@ -51,7 +53,8 @@ export default function EmployeeDashboard() {
       setProperties((current) => editingId ? current.map((item) => item.id === saved.id ? saved : item) : [saved, ...current]); setMessage(editingId ? 'Property updated and sent for review.' : 'Property submitted for admin review.'); setActive('properties');
     } catch (requestError) { setError(requestError instanceof Error ? requestError.message : 'Unable to save property'); }
   };
-  const submitListing = async (payload: ListingPayload, images: File[], video: File | null, mapLocation: string) => {
+  const submitListing = async (payload: ListingPayload, images: File[], video: File | null, mapLocation: string, planCode: ListingPlanCode | null) => {
+    if (planCode) await payForListing(planCode);
     const saved = await apiRequest<Property>('/api/my/properties', { method: 'POST', body: JSON.stringify(payload) });
     const formData = new FormData(); images.forEach((file) => formData.append('images', file)); if (video) formData.append('video', video); formData.append('map_location', mapLocation);
     const withMedia = await apiRequest<Property>(`/api/my/properties/${saved.id}/media`, { method: 'POST', body: formData });

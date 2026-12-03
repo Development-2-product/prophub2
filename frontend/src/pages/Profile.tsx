@@ -34,7 +34,9 @@ export default function Profile() {
             <h1 className="mt-4 break-words font-heading text-xl font-bold text-navy-800">My Profile</h1>
             <p className="mt-2 break-words text-sm text-navy-500">{user?.email}</p>
             <p className="mt-3 inline-flex rounded-full bg-gold-50 px-3 py-1 text-xs font-semibold capitalize text-gold-700">{user?.role}</p>
-            {(user?.role === 'owner' || user?.role === 'user') && <Link to="/portal/dashboard" className="mt-6 block rounded-xl bg-navy-800 px-4 py-3 text-center text-sm font-semibold text-white">Open listing portal</Link>}
+            {user?.role === 'user' && <Link to="/portal/dashboard?action=list" className="mt-6 block rounded-xl bg-gold-500 px-4 py-3 text-center text-sm font-semibold text-navy-900">List your property</Link>}
+            {user?.role === 'owner' && <Link to="/portal/dashboard?action=list" className="mt-6 block rounded-xl bg-gold-500 px-4 py-3 text-center text-sm font-semibold text-navy-900">List your property</Link>}
+            {user?.role === 'employee' && <Link to="/portal/employee?action=list" className="mt-6 block rounded-xl bg-gold-500 px-4 py-3 text-center text-sm font-semibold text-navy-900">List your property</Link>}
             {user?.role === 'admin' && <Link to="/portal/admin" className="mt-6 block rounded-xl bg-navy-800 px-4 py-3 text-center text-sm font-semibold text-white">Open admin portal</Link>}
             <button onClick={signOut} className="mt-3 w-full rounded-xl border border-navy-200 px-4 py-3 text-sm font-semibold text-navy-700 hover:bg-navy-50">Sign out</button>
           </aside>

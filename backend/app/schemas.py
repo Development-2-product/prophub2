@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 Role = Literal['admin', 'employee', 'owner', 'user']
+AccountStatus = Literal['pending', 'approved', 'rejected']
 
 
 def validate_password_strength(value: str) -> str:
@@ -41,6 +42,7 @@ class UserResponse(BaseModel):
     id: int
     email: EmailStr
     role: Role
+    account_status: AccountStatus
     is_active: bool
 
 
@@ -131,6 +133,7 @@ class PropertyResponse(PropertyCreateRequest):
     id: int
     owner_id: int
     status: str
+    review_notes: str | None = None
     video_path: str | None = None
     map_location: str | None = None
 
@@ -175,6 +178,74 @@ class PropertyReviewResponse(BaseModel):
     reviewer_id: int
     decision: str
     notes: str | None
+
+
+class ListingPlanResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    name: str
+    property_limit: int
+    amount_paise: int
+
+
+class ListingOrderRequest(BaseModel):
+    plan_code: Literal['single', 'five', 'ten']
+
+
+class ListingOrderResponse(BaseModel):
+    order_id: str
+    key_id: str
+    amount_paise: int
+    currency: Literal['INR'] = 'INR'
+    plan_code: str
+    property_limit: int
+
+
+class ListingPaymentVerifyRequest(BaseModel):
+    razorpay_order_id: str = Field(min_length=5, max_length=100)
+    razorpay_payment_id: str = Field(min_length=5, max_length=100)
+    razorpay_signature: str = Field(min_length=20, max_length=200)
+
+
+class ListingPaymentResponse(BaseModel):
+    status: Literal['paid']
+    plan_code: str
+    properties_added: int
+    remaining_properties: int
+
+
+class AdminPlanSalesResponse(BaseModel):
+    plan_code: str
+    plan_name: str
+    successful_payments: int
+    amount_paise: int
+    properties_purchased: int
+
+
+class AdminListingPaymentSummaryResponse(BaseModel):
+    total_transactions: int
+    successful_payments: int
+    pending_payments: int
+    total_amount_paise: int
+    properties_purchased: int
+    remaining_properties: int
+    plan_sales: list[AdminPlanSalesResponse]
+
+
+class AdminListingPaymentResponse(BaseModel):
+    id: int
+    user_email: EmailStr
+    plan_code: str
+    plan_name: str
+    amount_paise: int
+    total_slots: int
+    remaining_slots: int
+    status: str
+    razorpay_order_id: str
+    razorpay_payment_id: str | None
+    created_at: datetime
+    paid_at: datetime | None
 
 
 class WishlistResponse(BaseModel):
