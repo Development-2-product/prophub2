@@ -1,4 +1,16 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000';
+const API_URL = (() => {
+  const configuredUrl = import.meta.env.VITE_API_URL?.trim();
+  const pageHost = typeof window === 'undefined' ? '' : window.location.hostname;
+  const isRemotePage = pageHost !== '' && pageHost !== 'localhost' && pageHost !== '127.0.0.1';
+
+  // A deployed browser must never interpret localhost as the AWS server. For
+  // same-IP deployments, the API listens on port 8000 of the frontend's host.
+  if (isRemotePage && (!configuredUrl || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(configuredUrl))) {
+    return `${window.location.protocol}//${pageHost}:8000`;
+  }
+
+  return configuredUrl || 'http://127.0.0.1:8000';
+})();
 const TOKEN_KEY = 'prophub_access_token';
 
 export interface AuthUser {

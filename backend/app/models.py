@@ -101,6 +101,19 @@ class PropertyReview(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.current_timestamp())
 
 
+class EmployeePropertyOwner(Base):
+    __tablename__ = 'employee_property_owners'
+
+    property_id: Mapped[int] = mapped_column(ForeignKey('properties.id', ondelete='CASCADE'), primary_key=True)
+    owner_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    occupation: Mapped[str] = mapped_column(String(120), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    alternate_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.current_timestamp(), onupdate=func.current_timestamp())
+
+
 class WishlistItem(Base):
     __tablename__ = 'wishlist_items'
     __table_args__ = (UniqueConstraint('user_id', 'property_id', name='uq_wishlist_user_property'),)

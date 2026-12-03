@@ -21,6 +21,7 @@ export default function Navbar() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const location = useLocation();
+  const lightHeader = scrolled || location.pathname === '/profile';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 30);
@@ -47,7 +48,7 @@ export default function Navbar() {
   return (
     <header
       className={`fixed top-0 inset-x-0 z-50 transition-all duration-500 ${
-        scrolled ? 'glass-light shadow-premium py-3' : 'bg-transparent py-5'
+        lightHeader ? 'glass-light shadow-premium py-3' : 'bg-transparent py-5'
       }`}
     >
       <nav className="max-w-7xl mx-auto px-5 lg:px-8 flex items-center justify-between">
@@ -56,7 +57,7 @@ export default function Navbar() {
             <Building2 size={22} />
           </span>
           <span className="font-heading text-2xl font-bold tracking-tight">
-            <span className={scrolled ? 'text-navy-800' : 'text-white'}>Prop</span>
+            <span className={lightHeader ? 'text-navy-800' : 'text-white'}>Prop</span>
             <span className="text-gold-500">Hub</span>
           </span>
         </Link>
@@ -69,10 +70,10 @@ export default function Navbar() {
                 className={({ isActive }) =>
                   `relative px-4 py-2 text-sm font-heading font-medium transition-colors rounded-lg ${
                     isActive
-                      ? scrolled
+                        ? lightHeader
                         ? 'text-gold-600'
                         : 'text-gold-300'
-                      : scrolled
+                      : lightHeader
                         ? 'text-navy-700 hover:text-navy-900'
                         : 'text-white/90 hover:text-white'
                   }`
@@ -86,14 +87,17 @@ export default function Navbar() {
 
         <div className="hidden lg:flex items-center gap-3">
           {!user ? <>
-            <Link to="/portal" className={`px-4 py-2 text-sm font-heading font-semibold transition-colors ${scrolled ? 'text-navy-700 hover:text-gold-600' : 'text-white/90 hover:text-white'}`}>Login</Link>
+            <Link to="/portal?redirect=%2Fportal%2Fdashboard%3Faction%3Dlist" className={`px-4 py-2 text-sm font-heading font-semibold transition-colors ${lightHeader ? 'text-navy-700 hover:text-gold-600' : 'text-white/90 hover:text-white'}`}>List your property</Link>
+            <Link to="/portal" className={`px-4 py-2 text-sm font-heading font-semibold transition-colors ${lightHeader ? 'text-navy-700 hover:text-gold-600' : 'text-white/90 hover:text-white'}`}>Login</Link>
             <Link to="/register" className="px-5 py-2.5 rounded-xl bg-gold-500 text-navy-900 font-heading font-semibold text-sm hover:bg-gold-400 transition-colors shadow-gold">Register</Link>
           </> : user ? <div className="relative">
-            <button type="button" aria-label="Open profile" onClick={() => setProfileOpen((open) => !open)} className={`flex items-center justify-center rounded-full transition-colors ${scrolled ? 'text-navy-800 hover:text-gold-600' : 'text-white hover:text-gold-300'}`}><UserCircle size={30} /></button>
+            <div className="flex items-center gap-3">
+              {canListProperty && <Link to={user.role === 'employee' ? '/portal/employee?action=list' : '/portal/dashboard?action=list'} className={`px-4 py-2 text-sm font-heading font-semibold transition-colors ${lightHeader ? 'text-navy-700 hover:text-gold-600' : 'text-white/90 hover:text-white'}`}>List your property</Link>}
+              <button type="button" aria-label="Open profile" onClick={() => setProfileOpen((open) => !open)} className={`flex items-center justify-center rounded-full transition-colors ${lightHeader ? 'text-navy-800 hover:text-gold-600' : 'text-white hover:text-gold-300'}`}><UserCircle size={30} /></button>
+            </div>
             {profileOpen && <div className="absolute right-0 mt-3 w-64 rounded-2xl bg-white p-4 shadow-premium-lg border border-navy-100">
               <p className="truncate text-sm font-semibold text-navy-800">{user.email}</p><p className="mt-1 text-xs capitalize text-navy-500">{user.role} account</p>
               <Link to="/profile" className="mt-4 block rounded-lg border border-navy-200 px-3 py-2 text-center text-sm font-semibold text-navy-700">View profile</Link>
-              {canListProperty && <Link to={user.role === 'employee' ? '/portal/employee?action=list' : '/portal/dashboard?action=list'} className="mt-2 block rounded-lg bg-gold-500 px-3 py-2 text-center text-sm font-semibold text-navy-900">List your property</Link>}
               {canAccessPortal && <Link to={portalPath} className="mt-2 block rounded-lg bg-gold-500 px-3 py-2 text-center text-sm font-semibold text-navy-900">Open portal</Link>}
               <button type="button" onClick={signOut} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm text-navy-600 hover:bg-navy-50"><LogOut size={15} /> Sign out</button>
             </div>}
@@ -105,7 +109,7 @@ export default function Navbar() {
           onClick={() => setMobileOpen((o) => !o)}
           aria-label="Toggle menu"
         >
-          {scrolled ? (
+          {lightHeader ? (
             mobileOpen ? (
               <X className="text-navy-800" />
             ) : (

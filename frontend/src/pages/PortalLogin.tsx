@@ -26,9 +26,12 @@ export default function PortalLogin() {
       navigate('/portal/admin');
       return;
     }
+    if (role === 'employee') {
+      navigate('/portal/employee');
+      return;
+    }
     if (redirectPath) {
-      if (role === 'employee') navigate('/portal/employee?action=list');
-      else navigate(redirectPath);
+      navigate(redirectPath);
       return;
     }
     navigate('/');
@@ -117,6 +120,7 @@ export default function PortalLogin() {
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-navy-400" size={18} />
                 <input
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-11 pr-4 py-3.5 rounded-xl bg-navy-50 border border-transparent focus:border-gold-400 focus:bg-white outline-none transition-colors text-navy-800"

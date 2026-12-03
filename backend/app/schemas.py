@@ -138,6 +138,21 @@ class PropertyResponse(PropertyCreateRequest):
     map_location: str | None = None
 
 
+class EmployeePropertyOwnerRequest(BaseModel):
+    owner_name: str = Field(min_length=2, max_length=150)
+    occupation: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(min_length=7, max_length=30)
+    alternate_phone: str | None = Field(default=None, max_length=30)
+    address: str | None = Field(default=None, max_length=1000)
+
+
+class EmployeePropertyOwnerResponse(EmployeePropertyOwnerRequest):
+    model_config = ConfigDict(from_attributes=True)
+
+    property_id: int
+
+
 class PropertyCategoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

@@ -28,6 +28,7 @@ from .routers.wishlist import router as wishlist_router
 from .routers.admin_users import router as admin_users_router
 from .routers.admin_user_approvals import router as admin_user_approvals_router
 from .routers.payments import router as payments_router
+from .routers.employee_property_owners import employee_router as employee_property_owners_router, admin_router as admin_employee_property_owners_router
 from .schemas import UserResponse
 
 app = FastAPI(title='PropHub API', version='1.0.0')
@@ -118,6 +119,8 @@ app.include_router(wishlist_router)
 app.include_router(admin_users_router)
 app.include_router(admin_user_approvals_router)
 app.include_router(payments_router)
+app.include_router(employee_property_owners_router)
+app.include_router(admin_employee_property_owners_router)
 
 
 @app.get('/health')

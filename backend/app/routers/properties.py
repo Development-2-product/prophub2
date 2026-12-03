@@ -89,11 +89,14 @@ def list_admin_properties(
 
 @owner_router.post('', response_model=PropertyResponse, status_code=status.HTTP_201_CREATED)
 def create_user_property(payload: PropertyCreateRequest, user: User = Depends(require_roles('user', 'owner', 'employee')), db: Session = Depends(get_db)) -> Property:
-    credit = db.scalar(select(ListingPurchase).where(ListingPurchase.user_id == user.id, ListingPurchase.status == 'paid', ListingPurchase.remaining_slots > 0).order_by(ListingPurchase.created_at.asc()).with_for_update())
-    if credit is None:
-        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail='Purchase a listing plan before submitting a property')
-    credit.remaining_slots -= 1
-    property_record = Property(**payload.model_dump(), owner_id=user.id, status='pending')
+    if user.role == 'employee':
+        property_record = Property(**payload.model_dump(), owner_id=user.id, status='verified')
+    else:
+        credit = db.scalar(select(ListingPurchase).where(ListingPurchase.user_id == user.id, ListingPurchase.status == 'paid', ListingPurchase.remaining_slots > 0).order_by(ListingPurchase.created_at.asc()).with_for_update())
+        if credit is None:
+            raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail='Purchase a listing plan before submitting a property')
+        credit.remaining_slots -= 1
+        property_record = Property(**payload.model_dump(), owner_id=user.id, status='pending')
     db.add(property_record)
     db.commit()
     db.refresh(property_record)
@@ -113,7 +116,7 @@ def update_my_property(property_id: int, payload: PropertyCreateRequest, user: U
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Property not found')
     for key, value in payload.model_dump().items():
         setattr(property_record, key, value)
-    property_record.status = 'pending'
+    property_record.status = 'verified' if user.role == 'employee' else 'pending'
     property_record.review_notes = None
     db.commit()
     db.refresh(property_record)
