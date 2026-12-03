@@ -34,7 +34,7 @@ services:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@db:5432/prop_hub
       FRONTEND_ORIGIN: http://localhost:5173
       FRONTEND_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
-      TRUSTED_HOSTS: localhost,127.0.0.1,backend
+      TRUSTED_HOSTS: ${TRUSTED_HOSTS:-32.236.196.62,localhost,127.0.0.1,backend}
     ports:
       - "8000:8000"
     volumes:

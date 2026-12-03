@@ -66,7 +66,7 @@ export default function Register() {
           </form>
           <button type="button" onClick={handleGoogle} disabled={googleLoading} className="mt-4 flex w-full items-center justify-center gap-3 rounded-xl border border-navy-200 px-6 py-3.5 font-heading font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-60"><span className="text-lg font-bold text-red-500">G</span>{googleLoading ? 'Connecting…' : 'Sign up with Google'}</button>
           <p className="mt-5 text-center text-sm text-navy-500">Already have an account? <Link to="/portal" className="font-heading font-semibold text-gold-600 hover:underline">Sign in</Link></p>
-          <div className="mt-6 flex items-center justify-center gap-2 text-xs text-navy-400"><ShieldCheck size={15} /> Secure bearer-token authentication.</div>
+          {/* <div className="mt-6 flex items-center justify-center gap-2 text-xs text-navy-400"><ShieldCheck size={15} /> Secure bearer-token authentication.</div> */}
         </div>
       </motion.div>
     </section>

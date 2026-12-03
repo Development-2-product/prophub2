@@ -150,10 +150,10 @@ export default function PortalLogin() {
 
           <Link to="/register" className="mt-5 block w-full text-center text-sm font-heading font-semibold text-gold-600 hover:underline">Create a user account</Link>
 
-          <div className="mt-6 flex items-center justify-center gap-2 text-xs text-navy-400">
+          {/* <div className="mt-6 flex items-center justify-center gap-2 text-xs text-navy-400">
             <ShieldCheck size={15} />
             Secure bearer-token authentication.
-          </div>
+          </div> */}
         </div>
 
         <p className="text-center text-navy-200 text-sm mt-6">
