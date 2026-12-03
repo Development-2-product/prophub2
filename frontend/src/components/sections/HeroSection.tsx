@@ -14,16 +14,26 @@ export default function HeroSection() {
   const [location, setLocation] = useState('All Locations');
   const [type, setType] = useState('All Types');
   const [budget, setBudget] = useState('Any Budget');
+  const [loadHeroVideo, setLoadHeroVideo] = useState(false);
+
+  useEffect(() => {
+    // Let the poster and above-the-fold content render before downloading the large video.
+    const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (idleWindow.requestIdleCallback) {
+      const id = idleWindow.requestIdleCallback(() => setLoadHeroVideo(true), { timeout: 2500 });
+      return () => idleWindow.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setLoadHeroVideo(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     Promise.all([
       apiRequest<StateRecord[]>('/api/states'),
       apiRequest<PropertyCategory[]>('/api/property-categories?offset=0&limit=100'),
-      apiRequest<ApiProperty[]>('/api/properties?offset=0&limit=100'),
-    ]).then(([stateRows, categoryRows, propertyRows]) => {
+    ]).then(([stateRows, categoryRows]) => {
       const databaseStates = stateRows.map((item) => item.name).filter(Boolean);
-      const propertyStates = propertyRows.map((item) => item.state).filter(Boolean) as string[];
-      setLocations(['All Locations', ...Array.from(new Set([...databaseStates, ...propertyStates]))]);
+      setLocations(['All Locations', ...Array.from(new Set(databaseStates))]);
       setTypes(['All Types', ...categoryRows.map((category) => category.name)]);
     }).catch(() => undefined);
   }, []);
@@ -45,9 +55,10 @@ export default function HeroSection() {
         muted
         loop
         playsInline
+        preload="none"
         poster="https://images.pexels.com/photos/14840824/pexels-photo-14840824.jpeg?auto=compress&cs=tinysrgb&h=1080&w=1920"
       >
-        <source src={heroVideo} type="video/mp4" />
+        {loadHeroVideo && <source src={heroVideo} type="video/mp4" />}
       </video>
 
       <div className="absolute inset-0 bg-gradient-to-r from-navy-950/80 via-navy-900/35 to-transparent" />
@@ -153,6 +164,5 @@ function FilterSelect({ icon, value, onChange, options }: { icon: React.ReactNod
   return <label className="relative block min-w-0 flex-1"><span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gold-600">{icon}</span><select value={value} onChange={(event) => onChange(event.target.value)} className="w-full appearance-none rounded-xl border border-navy-100 bg-navy-50 py-3.5 pl-10 pr-8 text-sm font-semibold text-navy-800 outline-none focus:border-gold-400"><option value={value}>{value}</option>{options.filter((option) => option !== value).map((option) => <option key={option} value={option}>{option}</option>)}</select><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-navy-400">▾</span></label>;
 }
 
-interface ApiProperty { location: string; city: string; state?: string; property_type: string }
 interface StateRecord { id: number; name: string; code: string | null }
 interface PropertyCategory { name: string }

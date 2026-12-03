@@ -49,6 +49,7 @@ export default function PropertyCard({ property, index = 0 }: PropertyCardProps)
             src={property.image}
             alt={property.title}
             loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
           />
         </Link>

@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
-from .config import frontend_origins, settings, trusted_hosts
+from .config import settings, trusted_hosts
 from .dependencies import get_current_user
 from .db import SessionLocal, get_db
 from .models import AuditLog, User
@@ -97,8 +97,8 @@ settings.upload_dir.mkdir(parents=True, exist_ok=True)
 app.mount('/uploads', StaticFiles(directory=settings.upload_dir), name='uploads')
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=frontend_origins,
-    allow_credentials=True,
+    allow_origins=['*'],
+    allow_credentials=False,
     allow_methods=['*'],
     allow_headers=['*'],
 )
